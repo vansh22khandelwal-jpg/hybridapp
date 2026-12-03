@@ -1,0 +1,45 @@
+name: Build Custom Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      website_url:
+        description: 'User Website URL'
+        required: true
+      app_name:
+        description: 'User App Name'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Inject User URL and App Name
+        run: |
+          sed -i "s|REPLACE_WITH_USER_URL|${{ github.event.inputs.website_url }}|g" app/src/main/java/com/hybridapp/MainActivity.java
+          sed -i "s|REPLACE_WITH_APP_NAME|${{ github.event.inputs.app_name }}|g" app/src/main/res/values/strings.xml
+          sed -i "s|REPLACE_WITH_APP_NAME|${{ github.event.inputs.app_name }}|g" app/src/main/AndroidManifest.xml
+
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug
+
+      - name: Upload APK for Download
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.app_name }}-app
+          path: app/build/outputs/apk/debug/app-debug.apk
