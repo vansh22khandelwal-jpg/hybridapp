@@ -1,6 +1,8 @@
 name: Build Custom Android APK
 
 on:
+  issues:
+    types: [opened]
   workflow_dispatch:
     inputs:
       website_url:
@@ -31,9 +33,17 @@ jobs:
 
       - name: Inject User URL and App Name
         run: |
-          sed -i "s|REPLACE_WITH_USER_URL|${{ github.event.inputs.website_url }}|g" app/src/main/java/com/hybridapp/MainActivity.java
-          sed -i "s|REPLACE_WITH_APP_NAME|${{ github.event.inputs.app_name }}|g" app/src/main/res/values/strings.xml
-          sed -i "s|REPLACE_WITH_APP_NAME|${{ github.event.inputs.app_name }}|g" app/src/main/AndroidManifest.xml
+          if [ "${{ github.event_name }}" == "issues" ]; then
+            TITLE="${{ github.event.issue.title }}"
+            APP_NAME=$(echo "$TITLE" | cut -d'|' -f2)
+            SITE_URL=$(echo "$TITLE" | cut -d'|' -f3)
+          else
+            APP_NAME="${{ github.event.inputs.app_name }}"
+            SITE_URL="${{ github.event.inputs.website_url }}"
+          fi
+          sed -i "s|REPLACE_WITH_USER_URL|$SITE_URL|g" app/src/main/java/com/hybridapp/MainActivity.java
+          sed -i "s|REPLACE_WITH_APP_NAME|$APP_NAME|g" app/src/main/res/values/strings.xml
+          sed -i "s|REPLACE_WITH_APP_NAME|$APP_NAME|g" app/src/main/AndroidManifest.xml
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug
@@ -41,5 +51,6 @@ jobs:
       - name: Upload APK for Download
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.event.inputs.app_name }}-app
+          name: custom-hybrid-app
           path: app/build/outputs/apk/debug/app-debug.apk
+          
